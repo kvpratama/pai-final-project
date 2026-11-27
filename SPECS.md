@@ -2,33 +2,38 @@
 
 ## Purpose and question
 
-The app is a step-by-step lesson in the basics of decision-making under uncertainty, built around one question: **after n patients, how sure should we be about which treatment is better?**
+The app is a step-by-step lesson in decision-making under uncertainty. The player first sees a random initial sample of 10 patients on each treatment, then advances 20 Thompson-sampling assignments one at a time, and finally asks: **after these observations, how sure should we be about which treatment is better?**
 
-- **"How sure"** means one number: the probability that the treatment that looks better in the first n patients really is better.
+- **"How sure"** means the probability, under the model, that A has a higher recovery rate than B (or the reverse, if the player guesses B).
+- **Initial sample:** 10 simulated outcomes on A and 10 on B, generated independently before the online phase. These outcomes update the flat prior into the first Beta beliefs.
+- **Online decision** means assigning each next patient using outcomes seen so far. Thompson sampling draws a possible rate from each treatment's current Beta belief, then assigns the patient to the treatment with the larger draw.
 - **Audience:** the author and anyone who views the final project. It assumes only what the PAI course covered.
-- **Data:** every patient is simulated in the browser, fresh each round, and labelled "simulated". The player can start a new simulated trial at any time.
+- **Data:** every patient is simulated in the browser, fresh each round, and labelled "simulated". Thompson sampling is the fixed online policy; the player advances 20 assignments one at a time.
 - **Not medical advice.** The app says so on its first screen.
 
 ## Decisions so far
 
-The big decisions are yours; Claude offered options for each. One is still open: what the results mean, which comes after the app runs.
+The big decisions are yours; Claude offered options for each. The online lesson format and policy rules below were approved by you.
 
 | Decision | Choice | Made by |
 | --- | --- | --- |
 | Direction | Decision-making under uncertainty for new treatments with little data | You |
 | Data | Simulated, generated fresh every round | You |
-| Game design | Show the first n patients; the player picks one treatment for everyone else; adjustable parameters; start new any time | You |
-| Question | After n patients, how sure should we be about which treatment is better? | You, from three phrasings Claude offered |
-| Meaning of "how sure" | Probability that the treatment that looks better really is better | Claude proposed; you kept it |
-| Guess before looking | About 60%, for a made-up example: A 7 of 10 recovered, B 5 of 10 | You |
+| Game design | Show a random initial sample of 10 per treatment; then step through 20 Thompson-sampling assignments; make a final guess; choose treatment for the locked test set | You clarified and approved this design |
+| Question | After the initial sample and online decisions, how sure should we be about which treatment is better? | You, adapted from the original question |
+| Meaning of "how sure" | Probability that the player's chosen treatment truly has the higher recovery rate | Updated from the player's final A/B guess |
+| Final guess | After the online patients, choose A or B and confidence from 50% to 100%, before seeing the final probability answer | You approved this timing |
 | Model | Both: Bayes with a flat prior answers "how sure"; maximum likelihood is the baseline | You (first chose maximum likelihood only, then switched after Claude flagged that it gives no "how sure") |
 | Locked test set | The remaining patients, opened once after the player commits | You |
 | True recovery rates | Secret each round, drawn at random within a parameter-set range, revealed when the locked test set opens | You |
 | What the results mean | Teach the basic ideas behind decisions under uncertainty, help the player understand this round's results in that context, and encourage further learning in this area. | You |
+| Online policy | Thompson sampling only; there is no policy chooser | You |
+| Online decisions | 20 total patient assignments per trial | You approved this default |
+| Initial sample | 10 simulated patients on A and 10 on B before online decisions | You clarified this must remain |
 
 ## The probability model
 
-Both models share one story and two parameters; they differ only in what they do with the likelihood.
+The models share one story and two parameters. Greedy and Thompson sampling are policies for choosing which treatment to try next; they do not change the probability model.
 
 **Story:** each patient on treatment A recovers with the same hidden chance p\_A, independently of every other patient. Patients on B recover with chance p\_B. **Parameters:** p\_A and p\_B.
 
@@ -38,19 +43,19 @@ For one treatment with s recoveries out of k patients, the likelihood of a value
 L(p) = p^{s}\,(1-p)^{k-s}
 ```
 
-**Maximum likelihood (baseline).** Pick the p that makes the data most likely. It gives one best guess and no "how sure"; the app shows its pick and says it cannot state how sure it is.
+**Maximum likelihood (baseline).** Pick the p that makes the data most likely. With observations, p̂ = s/k. It gives one best guess and no "how sure"; the app shows each estimate and says it cannot state how sure it is. With no observations, every p is equally likely under the data, so the score uses a neutral prediction of 0.5.
 
 ```latex
 \hat{p} = \frac{s}{k}
 ```
 
-**Bayes with a flat prior (answers the question).** Before any patients, every p from 0 to 1 is equally believable. After the data, belief in each p is proportional to its likelihood (a Beta(s+1, k−s+1) belief). "How sure" is the chance that the leader's p is the larger one:
+**Bayes with a flat prior (answers the question).** Before any patients, every p from 0 to 1 is equally believable. After the data, belief in each p is proportional to its likelihood (a Beta(s+1, k−s+1) belief). Explain Beta in plain words as a curve that describes which recovery rates are more or less plausible after the outcomes so far. The final answer is P(p\_A > p\_B); the chance B is better is its complement:
 
 ```latex
 P(p_A > p_B \mid \text{data}) = \int_0^1 \int_0^{p_A} \text{belief}_A(p_A)\,\text{belief}_B(p_B)\; dp_B\, dp_A
 ```
 
-**How the app computes it.** The app uses a deterministic numerical approximation, so it gives the same result every time. It does not sample parameter values:
+**How the final probability is computed.** The answer uses a deterministic numerical approximation, so it gives the same result every time for the same outcomes. This final calculation does not sample parameter values:
 
 1. Split 0 to 1 into 1,001 grid points (0, 0.001, …, 1).
 2. At each point, compute s·ln p + (k−s)·ln(1−p), treating 0·ln 0 as 0. Exponentiate and normalise to get each treatment's belief weights.
@@ -58,60 +63,69 @@ P(p_A > p_B \mid \text{data}) = \int_0^1 \int_0^{p_A} \text{belief}_A(p_A)\,\tex
 
 **Chance the next patient recovers** (used for the score): Bayes predicts (s+1)/(k+2); maximum likelihood predicts s/k.
 
-**Leader:** the treatment with more recoveries among the n shown (both get n patients). On a tie, the app says "tie" and reports P(p\_A > p\_B).
+**Empirical recovery rate:** compare s/k separately for each treatment; online assignments may leave different sample sizes. If a treatment has no observations, its empirical rate is not defined. The final guess is an explicit A or B choice, rather than an automatic leader from raw recovery counts.
+
+**Initial sample.** Generate 10 outcomes for A and 10 for B. These are not the prior: before them, each treatment has the flat Beta(1,1) prior. After the initial outcomes, its belief is Beta(s + 1, k − s + 1).
+
+**Thompson sampling policy.** For each of the next 20 patients, draw one possible recovery rate from each treatment's current Beta belief. Assign the next patient to the treatment with the higher draw, then reveal its simulated outcome and update that treatment's belief. Explain this in plain words: a treatment with a wide belief sometimes gets a high draw and a chance to be tried, even when its average is not currently highest. The app uses the same 1,001-point belief grid to draw these values and shows both sampled values for each decision. Thompson sampling is fixed; there is no policy chooser.
+
+Thompson sampling makes seeded random draws from the grid weights only to choose an arm. The final probability P(p\_A > p\_B) is computed deterministically from the grid weights and does not use those policy draws.
 
 ## Simulated data
 
-Each round is a fresh simulated trial: secret true rates, n visible patients per treatment, and a locked group of remaining patients.
+Each round is a fresh simulated trial: secret true rates, a random initial sample of 10 patients on each treatment, 20 sequential online assignments, and a locked group of remaining patients.
 
 When the player presses **Start new simulated trial**:
 
 1. Pick a new seed with Math.random and show it ("Simulated trial #48213"). Everything after this uses a seeded generator (mulberry32), so a seed replays the same round.
 2. Draw the secret true rates p\_A and p\_B independently and uniformly between the range parameter's low and high. Hide them.
-3. For each of the n shown patients per treatment: recovered if a random number is below that treatment's true rate.
-4. For each of the R locked patients: simulate an outcome under **both** treatments. Only a simulation can do this; it lets the reveal show what the other treatment would have done.
+3. Generate 10 initial patients per treatment. Reveal all 20 initial outcomes and update each flat prior to its first Beta belief.
+4. For each of the 20 online patients, Thompson sampling draws one possible rate from each current belief and assigns the patient to the treatment with the higher draw. The player advances one patient at a time; reveal only that patient's simulated outcome, then update that treatment's counts and Beta belief.
+5. After 20 online assignments, the player chooses which treatment they think has the higher true recovery rate and locks a confidence guess from 50% to 100%. This happens before the app reveals the final P(p\_A > p\_B) answer.
+6. After the player commits a treatment for the locked group, reveal each of the R locked patients' outcomes under **both** treatments. Only a simulation can do this; it lets the reveal show what the other treatment would have done.
 
 Parameters change the next round only, so a round in progress never shifts under the player.
 
 | parameter | Default | Range | Why it matters |
 | --- | --- | --- | --- |
-| Patients shown per treatment (n) | 10 | 1 to 50 | The heart of the question: how sure after n? |
+| Initial patients per treatment | 10 | Fixed | Gives both treatments an equal random starting sample |
+| Thompson-sampled online patients (n) | 20 | 1 to 50 | More decisions provide more evidence; Thompson sampling chooses which treatment gets each patient |
 | Patients in the locked test set (R) | 100 | 10 to 500 | How many people live with the decision |
 | Range for the secret true rates | 0 to 1 | low 0 to 0.9, high 0.1 to 1, low below high | At 0 to 1 the world matches the flat prior; narrowing it shows what happens when it doesn't |
 
-The defaults are Claude's proposals; you can change them. Call these controls “parameters” or “settings” in the app, never “knobs.”
+The online-patient default of 20 was approved by the student; the other defaults began as Claude's proposals and remain adjustable. Call these controls “parameters” or “settings” in the app, never “knobs.”
 
 ## The lesson, step by step
 
-The app walks the player through nine steps, the same order a careful decision-maker would follow. Every step ends with a one-line "What just happened" in plain English.
+The app walks the player through nine steps. Every step ends with a one-line "What just happened" in plain English.
 
-1. **The question.** Shows the question, the story in one sentence, and "Everything here is simulated. This is a learning tool, not medical advice." Button: Start.
-2. **Set up the world.** The three parameters, then Start new simulated trial. Message: "The true recovery rates are now hidden from you."
-3. **Meet the first n patients.** A grid of patients per treatment, each with an icon and a text label (Recovered / Not recovered). Counts in words: "A: 7 of 10 recovered (simulated)." The leader is named.
-4. **Your guess before the model.** A slider from 50% to 100%: "How sure are you that the leader is really better?" The player must press Lock in my guess to continue. One line explains why guessing first matters: it lets the result surprise you.
-5. **The model's story.** The story, the formulas (KaTeX), and the belief chart: one curve for A, one for B, with maximum-likelihood guesses as dashed lines. Plain English: the peak is the best guess; the width is how unsure we are.
-6. **How sure?** The Bayes answer as one big number, beside the player's locked guess and maximum likelihood's pick ("picks A, cannot say how sure"). A second chart shows how sure Bayes was after each patient, from 1 to n.
-7. **Decide.** The player chooses A or B for all R remaining patients. A confirm dialog warns: "This opens the locked test set. You can open it only once for this trial."
-8. **Open the locked test set.** Reveals the true p\_A and p\_B, whether the pick was truly better, and recoveries under the chosen treatment versus the other (simulated). Shows the scores (next section).
-9. **What it means.** Explain the learning takeaway: a probability answer describes uncertainty under a model's story and assumptions; a small number of patients can leave substantial uncertainty; and a simulated test result is one possible outcome, not a guarantee about future patients. Compare this round's guess with Bayes's answer, show the session history and the made-up example from the planning stage (A 7 of 10, B 5 of 10), and invite the player to explore how the answer changes with a different n. Encourage further learning about probability and decision-making under uncertainty. End with Try again and the AI-use log. Keep the language introductory and remind players that the activity is educational, not medical advice.
+1. **The question.** Shows the question, the model story in one sentence, and "Everything here is simulated. This is a learning tool, not medical advice." Button: Start.
+2. **Set up the world.** Set n online patients, R locked patients, and the range of hidden true rates. Starting a trial hides the true rates.
+3. **Initial sample.** Reveal 10 randomly generated outcomes each for A and B. Explain that these update the flat prior into the initial Beta beliefs.
+4. **Online decisions.** Explain Thompson sampling and the Beta beliefs. The player activates "Assign next patient"; Thompson sampling draws from each treatment's belief, selects A or B automatically, and reveals one simulated outcome. The two Beta curves update. Show the two sampled values, arm counts and recoveries. No policy choice is offered. Back may review earlier screens, but cannot repeat an assignment or reveal an outcome twice.
+5. **Your final guess.** After all n online assignments, ask the player to choose A or B for which has the higher true recovery rate and give confidence from 50% to 100%. Lock both before showing the final probability answer. Explain that this guess comes after acting under uncertainty.
+6. **How sure?** Show P(p\_A > p\_B) and its complement, the player's selected treatment and confidence, and maximum likelihood's rate estimate for each arm. Use all 10 initial outcomes per treatment plus the online outcomes. Show final belief curves with labelled posterior means. Compare this round's guess with the Bayesian answer.
+7. **Decide for the locked group.** The player chooses A or B for all R remaining patients. A confirm dialog says that committing opens the locked test set once.
+8. **Open the locked test set.** Reveal the true p\_A and p\_B, whether the final guess was correct, and simulated outcomes under the chosen treatment versus the other. Show the scores below.
+9. **What it means.** Explain that a probability answer depends on a model's story, online decisions affect which data arrive, small samples leave uncertainty, and simulated test outcomes are only possible outcomes. Show session history and the made-up A 7 of 10 / B 5 of 10 example. Encourage further learning. End with Try again and an AI-use note. Remind players that the activity is educational, not medical advice.
 
-**On every screen:** a Start new simulated trial button (with a confirm if a round is in progress), a Step 3 of 9 indicator, and Back and Next buttons. After the locked test set opens, the guess and decision for that round are frozen.
+**On every screen:** a Start new simulated trial button (with confirmation if a round is in progress), a step indicator, and Back and Next controls where the step permits. After the locked test set opens, the policy, online outcomes, final guess and committed treatment are frozen for that trial.
 
 The step 9 takeaway above follows the student's chosen educational purpose for the project.
 
 ## Locked test set and score
 
-The locked test set is the R remaining patients of the round. It stays hidden until the player commits at step 7, opens once, and cannot be re-locked; a new trial brings a new locked set.
+The locked test set is the R remaining patients of the round. It stays hidden until the player commits a treatment at step 7, opens once, and cannot be re-locked; a new trial brings a new locked set.
 
-**Score 1: predicting the locked patients.** Each model predicts a chance q that a patient on the chosen treatment recovers, using only the n shown patients. The score is the log10 likelihood of what the locked patients actually did. Higher is better. The app also shows score ÷ R, so rounds with different R compare fairly.
+**Score 1: predicting the locked patients.** Each model predicts a chance q that a patient on the chosen treatment recovers, using the initial sample plus online outcomes from that treatment. The score is the log10 likelihood of what the locked patients actually did. Higher is better. The app also shows score ÷ R, so rounds with different R compare fairly. If no online patient was assigned to a treatment, its 10 initial outcomes still provide data for the prediction.
 
 ```latex
 \text{score} = \sum_{\text{recovered}} \log_{10} q \;+\; \sum_{\text{not recovered}} \log_{10}(1-q)
 ```
 
-**The −∞ case.** If all (or none) of the n shown patients recovered, maximum likelihood predicts q = 1 (or 0). One locked patient who does otherwise makes its score −∞. The app shows "−∞: the model said this could not happen, and it did. That is overconfident." Bayes never predicts exactly 0 or 1, so its score stays finite.
+**The −∞ case.** If all (or none) of the online patients and initial sample for the chosen treatment recovered, maximum likelihood predicts q = 1 (or 0). One locked patient who does otherwise makes its score −∞. The app shows "−∞: the model said this could not happen, and it did. That is overconfident." Bayes never predicts exactly 0 or 1, so its score stays finite.
 
-**Score 2: scoring "how sure".** Each round ends with one yes-or-no fact: was the leader truly better? A confidence c scores log10(c) if yes and log10(1 − c) if no. The app scores both the Bayes answer and the player's locked guess. Tied rounds are skipped.
+**Score 2: scoring the final guess.** The yes-or-no fact is whether the player's chosen treatment truly has the higher hidden rate. A confidence c scores log10(c) if correct and log10(1 − c) if incorrect. For a guess of A, Bayesian confidence is P(p\_A > p\_B); for B it is the complement. The app scores both the player's guess and this Bayesian confidence.
 
 **Calibration (optional extension).** Calibration is not required for the core lesson. If included, use the course's average gap as the calibration number and explain calibrated, overconfident and underconfident in plain words; do not add another calibration number.
 
@@ -121,9 +135,10 @@ Every chart and drawing has a visible title and labelled axes, and every data pa
 
 | Chart | Step | Library | x-axis | y-axis | Extra labels |
 | --- | --- | --- | --- | --- | --- |
-| Patient grid | 3 | react-icons/fa (FaUserCheck, FaUserTimes) | — | — | Heading "First n patients on A (simulated)", legend, text under each icon |
-| Belief curves | 5 | recharts LineChart | Recovery chance p (0 to 1) | Belief (density) | Dashed lines "Max likelihood A: 0.70" and B's |
-| How sure, patient by patient | 6 | recharts LineChart | Patients seen per treatment | How sure the leader is better (%) | Reference lines at 50% ("coin flip") and the player's guess |
+| Initial sample | 3 | react-icons/fa (FaUserCheck, FaUserTimes) | — | — | A and B each show 10 simulated outcomes with text labels |
+| Beta beliefs during online decisions | 4 | recharts LineChart | Recovery chance p (0 to 1) | Belief density | Thompson sampled p values and labelled treatment lines |
+| Final Beta beliefs | 6 | recharts LineChart | Recovery chance p (0 to 1) | Belief density | Posterior means and accessible text summary |
+| Online assignments | 4 | Text and patient outcome card | Patient number | — | Thompson sampled values, assigned treatment, simulated outcome, arm counts |
 | Locked test results | 8 | recharts BarChart | Your choice vs the other treatment | Recovered out of R (simulated) | Value printed on each bar |
 | Calibration (optional extension) | 9 | recharts BarChart | As appropriate to the average-gap explanation | As appropriate to the average-gap explanation | Explain the course's average gap; omit this chart from the core lesson unless its design is specified |
 
@@ -135,17 +150,16 @@ Every chart and drawing has a visible title and labelled axes, and every data pa
 
 ## Files and technical rules
 
-Five files, each with a different name, uploaded together in the website part of the Final Project submit form.
+Four files, each with a different name, uploaded together in the website part of the Final Project submit form.
 
 | File | Holds |
 | --- | --- |
-| App.tsx | The React app, default-exported: seeded generator, grid math, scores, the nine steps, charts |
-| lessonSteps.json | Title, body text and "What just happened" line for each step |
+| App.tsx | The React app, nine lesson screens, online flow, charts and controls |
+| probability.ts | Seeded simulation, initial outcomes, Beta grid, Thompson sampling and scores |
 | parameterDefaults.json | Default, min, max and step for each parameter; grid size (1,001) |
-| planningExample.json | The made-up example (A 7 of 10, B 5 of 10) and the author's guess (0.60), labelled "made-up example, not data" |
-| aiUseLog.json | The running log of what Claude did and what you decided, shown at step 9 in a read-only box for copying |
+| planningExample.json | The made-up example (A 7 of 10, B 5 of 10) and author's example guess (0.60), labelled "made-up example, not data" |
 
-These are proposed files for implementation, not a list of files already present. Data files are imported directly, for example `import lessonSteps from './lessonSteps.json'`. Every uploaded file must have a different name because the upload may flatten folders. Keep all site files inside `app/`; only that folder is uploaded.
+Keep all site files inside `app/`; only that folder is uploaded. Every uploaded file must have a different name because the upload may flatten folders.
 
 **Rules the app must pass:**
 
@@ -159,7 +173,11 @@ These are proposed files for implementation, not a list of files already present
 
 Tick these off once the app is built.
 
-- [ ] The grid's P(p\_A > p\_B) for the made-up example matches a 100,000-draw simulation to within 1 percentage point.
+- [ ] The grid's P(p\_A > p\_B) for the made-up example matches an independent 100,000-draw check to within 1 percentage point.
+- [ ] Each trial starts with exactly 10 simulated outcomes on A and 10 on B, which update the flat prior.
+- [ ] There is no policy chooser; Thompson sampling is used for all 20 online decisions.
+- [ ] Each online decision reveals one simulated outcome and updates only that arm's Beta belief; replaying the same seed and parameters reproduces the round.
+- [ ] The final A/B guess and confidence lock after the initial sample and 20 online patients, before the final probability answer.
 - [ ] Maximum likelihood with 2 of 2 recovered predicts 1.0, and one locked failure makes its score −∞ with the overconfident message.
 - [ ] The locked test set cannot be opened twice, Back cannot reveal it early, and a new trial creates a new one.
 - [ ] The same seed replays the same round.

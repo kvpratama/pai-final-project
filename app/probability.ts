@@ -1,19 +1,34 @@
 export type Patient = { recovered: boolean };
+export type Treatment = 'A' | 'B';
 export type TrialParameters = {
-  patientsShown: number;
+  initialPatientsPerTreatment: number;
+  onlinePatients: number;
   lockedPatients: number;
   rateLow: number;
   rateHigh: number;
 };
 export type Trial = {
   seed: number;
+  parameters: TrialParameters;
   trueRateA: number;
   trueRateB: number;
-  shownA: Patient[];
-  shownB: Patient[];
+  initialA: Patient[];
+  initialB: Patient[];
+  onlineA: Patient[];
+  onlineB: Patient[];
   lockedA: Patient[];
   lockedB: Patient[];
 };
+export type OnlineDecision = {
+  patientNumber: number;
+  treatment: Treatment;
+  outcome: Patient;
+  sampledRateA?: number;
+  sampledRateB?: number;
+  posteriorMeanA: number;
+  posteriorMeanB: number;
+};
+export type PolicyDecision = Omit<OnlineDecision, 'patientNumber' | 'outcome'>;
 
 function mulberry32(seed: number): () => number {
   let value = seed >>> 0;
@@ -36,13 +51,22 @@ export function createTrial(seed: number, parameters: TrialParameters): Trial {
 
   return {
     seed,
+    parameters: { ...parameters },
     trueRateA,
     trueRateB,
-    shownA: patients(parameters.patientsShown, trueRateA),
-    shownB: patients(parameters.patientsShown, trueRateB),
+    initialA: patients(parameters.initialPatientsPerTreatment, trueRateA),
+    initialB: patients(parameters.initialPatientsPerTreatment, trueRateB),
+    onlineA: patients(parameters.onlinePatients, trueRateA),
+    onlineB: patients(parameters.onlinePatients, trueRateB),
     lockedA: patients(parameters.lockedPatients, trueRateA),
     lockedB: patients(parameters.lockedPatients, trueRateB),
   };
+}
+
+export function seededUniform(seed: number, patientNumber: number, treatment: Treatment): number {
+  const treatmentSalt = treatment === 'A' ? 0x243f6a88 : 0x85a308d3;
+  const decisionSeed = (seed ^ Math.imul(patientNumber + 1, 0x9e3779b1) ^ treatmentSalt) >>> 0;
+  return mulberry32(decisionSeed)();
 }
 
 export function recoveryCount(patients: Patient[]): number {
@@ -72,23 +96,44 @@ export function probabilityABetter(weightsA: number[], weightsB: number[]): numb
   return probability;
 }
 
-export function chanceABetter(recoveredA: number, totalA: number, recoveredB: number, totalB: number): number {
-  return probabilityABetter(posteriorWeights(recoveredA, totalA), posteriorWeights(recoveredB, totalB));
+export function drawFromGrid(weights: number[], random: number): number {
+  let cumulative = 0;
+  const target = Math.min(Math.max(random, 0), 1 - Number.EPSILON);
+  for (let index = 0; index < weights.length; index += 1) {
+    cumulative += weights[index];
+    if (target < cumulative) return index / (weights.length - 1);
+  }
+  return 1;
 }
 
-export function posteriorCurve(shownA: Patient[], shownB: Patient[]): Array<{ patients: number; chance: number }> {
-  let recoveredA = 0;
-  let recoveredB = 0;
-  const result = [{ patients: 0, chance: 0.5 }];
-  for (let index = 0; index < shownA.length; index += 1) {
-    if (shownA[index].recovered) recoveredA += 1;
-    if (shownB[index].recovered) recoveredB += 1;
-    result.push({
-      patients: index + 1,
-      chance: chanceABetter(recoveredA, index + 1, recoveredB, index + 1),
-    });
-  }
-  return result;
+export function chooseTreatment(
+  recoveredA: number,
+  totalA: number,
+  recoveredB: number,
+  totalB: number,
+  weightsA: number[],
+  weightsB: number[],
+  randomA: number,
+  randomB: number,
+): PolicyDecision {
+  const posteriorMeanA = (recoveredA + 1) / (totalA + 2);
+  const posteriorMeanB = (recoveredB + 1) / (totalB + 2);
+  const sampledRateA = drawFromGrid(weightsA, randomA);
+  const sampledRateB = drawFromGrid(weightsB, randomB);
+  const treatment: Treatment = sampledRateA === sampledRateB
+    ? totalA === totalB ? 'A' : totalA < totalB ? 'A' : 'B'
+    : sampledRateA > sampledRateB ? 'A' : 'B';
+  return {
+    treatment,
+    posteriorMeanA,
+    posteriorMeanB,
+    sampledRateA,
+    sampledRateB,
+  };
+}
+
+export function chanceABetter(recoveredA: number, totalA: number, recoveredB: number, totalB: number): number {
+  return probabilityABetter(posteriorWeights(recoveredA, totalA), posteriorWeights(recoveredB, totalB));
 }
 
 export function predictiveChance(recovered: number, total: number, bayesian: boolean): number {
@@ -105,7 +150,7 @@ export function log10Score(chance: number, outcomes: Patient[]): number {
   return score;
 }
 
-export function confidenceScore(confidence: number, leaderWasBetter: boolean): number {
-  const observedChance = leaderWasBetter ? confidence : 1 - confidence;
+export function confidenceScore(confidence: number, guessWasCorrect: boolean): number {
+  const observedChance = guessWasCorrect ? confidence : 1 - confidence;
   return observedChance === 0 ? Number.NEGATIVE_INFINITY : Math.log10(observedChance);
 }
