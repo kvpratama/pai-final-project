@@ -1,8 +1,10 @@
 # Sources
 
-List every dataset and outside source here: its name, where you got it (a
-link), and its license. Your agent should add to this as you go.
+The app uses no external datasets. It generates simulated patient outcomes
+inside `app/probability.ts`; there is no external URL or dataset license.
+The planning example in `app/planningExample.json` is made up, not data.
 
 | Data | Where it came from | License |
 | --- | --- | --- |
-| app/flips.json | Made up for the example. Delete it when you replace the example. | none |
+| Simulated patient outcomes | Generated in `app/probability.ts`; no external source | Not applicable |
+| Planning example | Made up example in `app/planningExample.json`; not data | Not applicable |

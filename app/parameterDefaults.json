@@ -1,0 +1,7 @@
+{
+  "patientsShown": { "label": "Patients shown per treatment", "default": 10, "min": 1, "max": 50, "step": 1 },
+  "lockedPatients": { "label": "Patients in the locked test set", "default": 100, "min": 10, "max": 500, "step": 10 },
+  "rateLow": { "label": "Lowest possible true recovery rate", "default": 0, "min": 0, "max": 0.9, "step": 0.05 },
+  "rateHigh": { "label": "Highest possible true recovery rate", "default": 1, "min": 0.1, "max": 1, "step": 0.05 },
+  "gridPoints": 1001
+}

@@ -1,1 +1,6 @@
 # AI notes
+
+- AI reviewed and revised `SPECS.md` for consistency with `AGENTS.md`: corrected the grid calculation description to call it a deterministic approximation, aligned accessibility requirements and allowed imports, and initially marked the result's meaning as unresolved.
+- The student clarified that the project's purpose is to teach introductory decision-making under uncertainty and encourage further learning. AI updated the final lesson to explain the educational takeaway; calibration is an optional extension, not a blocker.
+- The student asked AI to build the app from `SPECS.md`. AI replaced the coin-flip starter with the nine-step treatment comparison lesson, seeded simulation, Bayesian grid calculation, maximum-likelihood baseline, locked test reveal, and log10 scoring. The student had already chosen the question, guess, model, locked test set, simulation approach, and lesson purpose recorded in `SPECS.md`.
+- AI removed the starter coin-flip data, which the app no longer uses. The new app generates simulated outcomes locally; `SOURCES.md` records that there is no external dataset. AI added accessible labels, keyboard controls, and responsive charts, and ran `node tools/check.mjs` after changes.

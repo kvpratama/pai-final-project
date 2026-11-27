@@ -1,0 +1,8 @@
+{
+  "label": "Made-up example, not data",
+  "recoveriesA": 7,
+  "patientsA": 10,
+  "recoveriesB": 5,
+  "patientsB": 10,
+  "authorGuess": 0.6
+}
