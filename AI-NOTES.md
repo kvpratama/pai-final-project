@@ -13,4 +13,6 @@
 - The student noted that changing parameters and starting a fresh trial was confusing because the action was only in the page header. AI placed "Start new trial with these parameters" beside setup and renamed the resume action "Continue current trial."
 - The student approved hiding the restart control during active decisions. AI limited it to the opening/results screens and made the results action explicitly say "Start new simulated trial"; setup retains the parameter-adjacent restart action.
 - The student requested that the setup restart action sit beside "Continue current trial." AI moved both actions into the same bottom action group.
+- The student asked to show the current Beta values during online decisions. AI added each treatment's Beta(recoveries + 1, non-recoveries + 1) values and a short explanation, starting at Beta(1,1).
+- The student asked to explain how the two treatment-comparison probabilities are calculated. AI added the normalized grid-weight sum, tie handling, and complement calculation to the Step 5 explanation.
 - AI checked the finished app with `node tools/check.mjs`, a TypeScript no-emit check, a Vite production build, and a request to the local preview. The production build reports a non-blocking bundle-size notice from the existing charting dependencies.

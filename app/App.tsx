@@ -310,11 +310,11 @@ export default function App() {
           <Title>Online decisions with Thompson sampling</Title>
           <Lead>Simulated patient {Math.min(onlineDecisions.length + 1, trial.parameters.onlinePatients)} of {trial.parameters.onlinePatients} · Thompson sampling recommends from the flat prior and online outcomes so far.</Lead>
           <Grid>
-            <InfoCard><H3>Treatment A</H3><Copy>{onlineCountA} patients assigned in this simulated round · {recoveredA} recovered (simulated)</Copy><Copy>Posterior mean estimate: {percent(meanA)}</Copy></InfoCard>
-            <InfoCard><H3>Treatment B</H3><Copy>{onlineCountB} patients assigned in this simulated round · {recoveredB} recovered (simulated)</Copy><Copy>Posterior mean estimate: {percent(meanB)}</Copy></InfoCard>
+            <InfoCard><H3>Treatment A</H3><Copy>{onlineCountA} patients assigned in this simulated round · {recoveredA} recovered (simulated)</Copy><Copy>Current belief: Beta({recoveredA + 1}, {onlineCountA - recoveredA + 1})</Copy><Copy>Posterior mean estimate: {percent(meanA)}</Copy></InfoCard>
+            <InfoCard><H3>Treatment B</H3><Copy>{onlineCountB} patients assigned in this simulated round · {recoveredB} recovered (simulated)</Copy><Copy>Current belief: Beta({recoveredB + 1}, {onlineCountB - recoveredB + 1})</Copy><Copy>Posterior mean estimate: {percent(meanB)}</Copy></InfoCard>
           </Grid>
           <H2>Current Beta beliefs</H2>
-          <Copy>At the start, both curves show the flat Beta(1, 1) prior. Each simulated outcome updates the belief for the treatment that received that patient. Dashed markers show the current means; solid markers show Thompson sampling’s latest draws.</Copy>
+          <Copy>At the start, both beliefs are the flat Beta(1, 1) prior. The first Beta number is recoveries + 1; the second is non-recoveries + 1. Each simulated outcome updates only the belief for the treatment that received that patient. Dashed markers show the current means; solid markers show Thompson sampling’s latest draws.</Copy>
           <OnlineBeliefChart density={density} meanA={meanA} meanB={meanB} latest={displayedDraw} />
           {recommendation ? <InfoCard aria-live="polite">
             <H3>Thompson recommends {treatmentName(recommendation.treatment)} · patient {onlineDecisions.length + 1}</H3>
@@ -362,7 +362,13 @@ export default function App() {
           <H2>Final Beta beliefs</H2>
           <Copy>The mean markers show the average of each treatment’s current belief. The width of each curve shows uncertainty under the model.</Copy>
           <OnlineBeliefChart density={density} meanA={meanA} meanB={meanB} latest={null} />
-          <InfoCard><H3>How the grid works</H3><Copy>The app places 1,001 points between 0 and 1 and gives each point weight according to the outcomes and the flat prior. It adds up the weights for pairs where A’s rate is higher to approximate P(pA &gt; pB). This final probability is deterministic for the same data.</Copy></InfoCard>
+          <InfoCard>
+            <H3>How these probabilities are calculated</H3>
+            <Copy>The online outcomes and flat prior give each treatment a Beta belief: A is Beta({recoveredA + 1}, {countA - recoveredA + 1}) and B is Beta({recoveredB + 1}, {countB - recoveredB + 1}). The app spreads each belief across 1,001 possible recovery rates from 0 to 1, with a normalized weight at each rate.</Copy>
+            <Copy>To find the chance A is better, for each possible A rate the app adds up the weights for B rates below it, multiplies by the weight for that A rate, then adds those products across all A rates. Grid ties are split equally between A and B.</Copy>
+            <Formula aria-label="Probability A is better is the sum of A's rate weights times the cumulative B weights below each A rate, with half the tie weight. Probability B is better is one minus probability A is better.">P(A &gt; B) ≈ Σⱼ wA(j) × [Σᵢ&lt;ⱼ wB(i) + ½wB(j)]{'\n'}P(B &gt; A) = 1 − P(A &gt; B)</Formula>
+            <Copy>The two displayed probabilities add to 100%. This is a deterministic grid approximation, so the same outcomes give the same answer.</Copy>
+          </InfoCard>
         </>}
 
         {step === 5 && trial && <>
