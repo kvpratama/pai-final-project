@@ -61,6 +61,7 @@ const StepTop = styled.div`display: flex; align-items: center; justify-content: 
 const StepTrack = styled.div`height: 10px; background: #e3eaf1; border-radius: 99px; overflow: hidden; margin: 0 0 26px;`;
 const StepFill = styled.div<{ $percent: number }>`height: 100%; width: ${p => p.$percent}%; background: #1178b5; transition: width .2s ease;`;
 const Actions = styled.div`display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; flex-wrap: wrap;`;
+const ActionGroup = styled.div`display: flex; gap: 12px; margin-left: auto; flex-wrap: wrap;`;
 const Primary = styled.button`border: 0; border-radius: 10px; color: white; background: #075e9b; padding: 12px 20px; font-weight: 800; cursor: pointer; &:hover { background: #064c7d; } &:disabled { background: #a9b7c4; cursor: not-allowed; }`;
 const Secondary = styled.button`border: 1px solid #9bb5cc; border-radius: 10px; color: #15466d; background: white; padding: 11px 18px; font-weight: 700; cursor: pointer; &:hover { background: #eaf3fa; } &:disabled { color: #75899a; cursor: not-allowed; }`;
 const Grid = styled.div`display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; @media(max-width: 700px) { grid-template-columns: 1fr; }`;
@@ -274,7 +275,7 @@ export default function App() {
     <Page>
       <Header>
         <Brand>Probability for AI · Final project</Brand>
-        <NewTrialButton type="button" onClick={() => trial ? void startNewTrial() : setStep(1)}>Start new simulated trial</NewTrialButton>
+        {!trial && step === 0 && <NewTrialButton type="button" onClick={() => setStep(1)}>Start new simulated trial</NewTrialButton>}
       </Header>
       <Panel>
         <StepTop>
@@ -422,8 +423,11 @@ export default function App() {
 
         <Actions>
           <Secondary type="button" onClick={back} disabled={step === 0}>Back</Secondary>
-          {step !== 5 && step !== 7 && <Primary type="button" onClick={next} disabled={(step === 2 && !onlineComplete) || (step === 3 && (!guessTreatment || !guessLocked)) || (step === 6 && !revealed) || step === 7}>{step === 0 ? 'Start' : step === 1 ? trial ? 'Keep this trial' : 'Start simulated trial' : step === 2 ? onlineComplete ? 'Make your final guess' : `Assign all ${trial?.parameters.onlinePatients ?? 20} patients to continue` : step === 3 ? 'Lock your final guess to continue' : step === 6 ? 'Continue' : 'Next'}</Primary>}
-          {step === 7 && <Primary type="button" onClick={() => void startNewTrial()}>Try again</Primary>}
+          {step === 1 && trial ? <ActionGroup>
+            <Secondary type="button" onClick={() => void startNewTrial()}>Start new trial with these parameters</Secondary>
+            <Primary type="button" onClick={next}>Continue current trial</Primary>
+          </ActionGroup> : step !== 5 && step !== 7 && <Primary type="button" onClick={next} disabled={(step === 2 && !onlineComplete) || (step === 3 && (!guessTreatment || !guessLocked)) || (step === 6 && !revealed) || step === 7}>{step === 0 ? 'Start' : step === 1 ? 'Start simulated trial' : step === 2 ? onlineComplete ? 'Make your final guess' : `Assign all ${trial?.parameters.onlinePatients ?? 20} patients to continue` : step === 3 ? 'Lock your final guess to continue' : step === 6 ? 'Continue' : 'Next'}</Primary>}
+          {step === 7 && <Primary type="button" onClick={() => void startNewTrial()}>Start new simulated trial</Primary>}
         </Actions>
         <Copy><strong>{step === 0 ? 'What to expect:' : 'What just happened:'}</strong> {step === 0 ? 'You’ll start with equal uncertainty. Thompson sampling will recommend treatments, and you can decide whether to follow each suggestion.' : step === 1 ? 'These parameters define the next simulated round.' : step === 2 ? onlineComplete ? 'The online assignments are complete; your final guess comes before the Bayesian answer.' : recommendation ? 'Thompson sampling made a recommendation; your choice determines which outcome is observed.' : 'Thompson sampling recommends a treatment, and you decide whether to follow it.' : step === 3 ? guessLocked ? 'Your final treatment guess and confidence are locked.' : 'You are recording your judgment after the online decisions.' : step === 4 ? 'The Bayesian probability describes uncertainty under the model.' : step === 5 ? 'Your treatment for the locked group is waiting for you to commit.' : step === 6 ? 'The locked outcomes have been opened and scored once.' : 'You compared Thompson sampling, your choices, the model, and one simulated test result.'}</Copy>
       </Panel>
