@@ -18,4 +18,6 @@
 - The student noticed the Step 3 recommendation and treatment buttons needed space above them. AI added a 20px top margin to the decision controls.
 - The student noticed the online completion card needed separation from the patient list. AI added a 20px top margin to it.
 - The student noticed the opening screen's top restart button duplicated the main Start action and only navigated to setup. AI removed the duplicate.
+- The student asked to identify the project's topic on the first screen. AI added "Decision-making under uncertainty (DMU)" above the question.
+- The student then asked to keep the topic visible on every step. AI moved the DMU label to the top-right header and removed it from the opening-screen content.
 - AI checked the finished app with `node tools/check.mjs`, a TypeScript no-emit check, a Vite production build, and a request to the local preview. The production build reports a non-blocking bundle-size notice from the existing charting dependencies.

@@ -47,6 +47,7 @@ const GlobalStyle = createGlobalStyle`
 const Page = styled.main`max-width: 1100px; margin: 0 auto; padding: 28px 22px 48px; @media (max-width: 600px) { padding: 16px 14px 32px; }`;
 const Header = styled.header`display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap;`;
 const Brand = styled.div`font-size: 18px; font-weight: 800; letter-spacing: .04em; color: #075e9b; text-transform: uppercase;`;
+const HeaderTopic = styled.div`font-size: 16px; font-weight: 750; color: #123958; text-align: right;`;
 const Panel = styled.section`background: white; border: 1px solid #d8e1ea; border-radius: 18px; padding: 28px; box-shadow: 0 8px 24px rgba(20, 49, 76, .05); @media (max-width: 600px) { padding: 20px 16px; }`;
 const Eyebrow = styled.p`margin: 0 0 8px; color: #42617c; font-weight: 700; font-size: 16px;`;
 const Title = styled.h1`font-size: clamp(28px, 5vw, 42px); line-height: 1.12; margin: 0 0 18px; color: #123958;`;
@@ -275,6 +276,7 @@ export default function App() {
     <Page>
       <Header>
         <Brand>Probability for AI · Final project</Brand>
+        <HeaderTopic>Decision-making under uncertainty (DMU)</HeaderTopic>
       </Header>
       <Panel>
         <StepTop>
