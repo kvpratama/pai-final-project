@@ -1,1 +1,33 @@
 # AI notes
+
+- AI reviewed and revised `SPECS.md` for consistency with `AGENTS.md`: corrected the grid calculation description to call it a deterministic approximation, aligned accessibility requirements and allowed imports, and initially marked the result's meaning as unresolved.
+- The student clarified that the project's purpose is to teach introductory decision-making under uncertainty and encourage further learning. AI updated the final lesson to explain the educational takeaway; calibration is an optional extension, not a blocker.
+- The student asked AI to build the app from `SPECS.md`. AI replaced the coin-flip starter with the nine-step treatment comparison lesson, seeded simulation, Bayesian grid calculation, maximum-likelihood baseline, locked test reveal, and log10 scoring. The student had already chosen the question, guess, model, locked test set, simulation approach, and lesson purpose recorded in `SPECS.md`.
+- AI removed the starter coin-flip data, which the app no longer uses. The new app generates simulated outcomes locally; `SOURCES.md` records that there is no external dataset. AI added accessible labels, keyboard controls, and responsive charts, and ran `node tools/check.mjs` after changes.
+- The student asked to add online treatment decisions using Greedy or Thompson sampling. AI first implemented a chooser and omitted the initial 10-per-treatment sample. The student corrected the design: retain 10 random initial outcomes on each treatment, then add 20 Thompson-sampled assignments with no policy chooser. AI updated `SPECS.md` and the app to match.
+- AI implemented the revised online round in `app/App.tsx` and `app/probability.ts`: seeded initial and sequential outcomes, fixed Thompson draws from the Beta grid, live belief curves, the final A/B confidence guess, and locked test scoring. The student chose the initial sample, the Thompson-only flow, one-patient advancement, and the 20-patient online default.
+- The student clarified the project's purpose: spark interest in decision-making under uncertainty, then chose to start with zero cases. AI removed the 10-per-treatment warm-up, starts both beliefs from the flat Beta(1,1) prior, and revised the app flow, `SPECS.md`, and the submission AI-use note to match.
+- The student chose to see Thompson sampling's per-patient recommendation and decide whether to follow it or assign the other treatment. AI updated the online flow to reveal the recommendation and sampled rates first, then reveal only the selected treatment's simulated outcome, record overrides, and describe overridden rounds as user-guided.
+- The student requested that the recommendation and treatment selection controls sit above the "Patients so far" list, with fixed "Treatment A" and "Treatment B" labels. AI repositioned the controls and made the selection buttons consistent.
+- The student noted that "What just happened" was misleading on the opening screen. AI changed that screen to "What to expect" and updated the spec.
+- The student noted that changing parameters and starting a fresh trial was confusing because the action was only in the page header. AI placed "Start new trial with these parameters" beside setup and renamed the resume action "Continue current trial."
+- The student approved hiding the restart control during active decisions. AI limited it to the opening/results screens and made the results action explicitly say "Start new simulated trial"; setup retains the parameter-adjacent restart action.
+- The student requested that the setup restart action sit beside "Continue current trial." AI moved both actions into the same bottom action group.
+- The student asked to show the current Beta values during online decisions. AI added each treatment's Beta(recoveries + 1, non-recoveries + 1) values and a short explanation, starting at Beta(1,1).
+- The student asked to explain how the two treatment-comparison probabilities are calculated. AI added the normalized grid-weight sum, tie handling, and complement calculation to the Step 5 explanation.
+- The student noticed the Step 3 recommendation and treatment buttons needed space above them. AI added a 20px top margin to the decision controls.
+- The student noticed Treatment A/B status cards scrolled out of view before the choice controls. AI moved the cards below the belief chart and immediately above the recommendation/choice controls.
+- The student requested margin around the Treatment A/B status cards. AI added vertical spacing above and below them.
+- The student asked to emphasize the Beta values in the treatment summary cards. AI bolded both current Beta beliefs, including the initial Beta(1,1).
+- The student also asked to emphasize the posterior mean estimates. AI bolded the displayed percentages for both treatments.
+- The student asked to bold the sampled rates in the Thompson recommendation summary. AI emphasized each percentage with its treatment label.
+- The student requested Treatment A/B colors that match the belief graph. AI color-coded their summary cards and choice buttons with the graph's blue and orange.
+- The student chose teal for Treatment A. AI changed A's curve, markers, summary card, and button to teal while leaving the site theme blue unchanged.
+- The student requested matching color for the bold sampled rates. AI colored A's sampled percentage teal and B's orange.
+- The student noted the simulated-learning badge looked too similar to Treatment A's teal. AI changed the badge to neutral slate.
+- The student requested soft yellow for the learning/simulated badge to signal caution. AI changed it to pale yellow with dark readable text and a gold border.
+- The student noticed the online completion card needed separation from the patient list. AI added a 20px top margin to it.
+- The student noticed the opening screen's top restart button duplicated the main Start action and only navigated to setup. AI removed the duplicate.
+- The student asked to identify the project's topic on the first screen. AI added "Decision-making under uncertainty (DMU)" above the question.
+- The student then asked to keep the topic visible on every step. AI moved the DMU label to the top-right header and removed it from the opening-screen content.
+- AI checked the finished app with `node tools/check.mjs`, a TypeScript no-emit check, a Vite production build, and a request to the local preview. The production build reports a non-blocking bundle-size notice from the existing charting dependencies.
