@@ -15,4 +15,7 @@
 - The student requested that the setup restart action sit beside "Continue current trial." AI moved both actions into the same bottom action group.
 - The student asked to show the current Beta values during online decisions. AI added each treatment's Beta(recoveries + 1, non-recoveries + 1) values and a short explanation, starting at Beta(1,1).
 - The student asked to explain how the two treatment-comparison probabilities are calculated. AI added the normalized grid-weight sum, tie handling, and complement calculation to the Step 5 explanation.
+- The student noticed the Step 3 recommendation and treatment buttons needed space above them. AI added a 20px top margin to the decision controls.
+- The student noticed the online completion card needed separation from the patient list. AI added a 20px top margin to it.
+- The student noticed the opening screen's top restart button duplicated the main Start action and only navigated to setup. AI removed the duplicate.
 - AI checked the finished app with `node tools/check.mjs`, a TypeScript no-emit check, a Vite production build, and a request to the local preview. The production build reports a non-blocking bundle-size notice from the existing charting dependencies.

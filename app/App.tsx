@@ -47,7 +47,6 @@ const GlobalStyle = createGlobalStyle`
 const Page = styled.main`max-width: 1100px; margin: 0 auto; padding: 28px 22px 48px; @media (max-width: 600px) { padding: 16px 14px 32px; }`;
 const Header = styled.header`display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap;`;
 const Brand = styled.div`font-size: 18px; font-weight: 800; letter-spacing: .04em; color: #075e9b; text-transform: uppercase;`;
-const NewTrialButton = styled.button`border: 1px solid #9bb5cc; border-radius: 10px; color: #15466d; background: white; padding: 11px 15px; font-weight: 700; cursor: pointer; &:hover { background: #eaf3fa; }`;
 const Panel = styled.section`background: white; border: 1px solid #d8e1ea; border-radius: 18px; padding: 28px; box-shadow: 0 8px 24px rgba(20, 49, 76, .05); @media (max-width: 600px) { padding: 20px 16px; }`;
 const Eyebrow = styled.p`margin: 0 0 8px; color: #42617c; font-weight: 700; font-size: 16px;`;
 const Title = styled.h1`font-size: clamp(28px, 5vw, 42px); line-height: 1.12; margin: 0 0 18px; color: #123958;`;
@@ -74,6 +73,7 @@ const List = styled.ul`line-height: 1.65; padding-left: 24px;`;
 const Choice = styled.label<{ $selected: boolean }>`display: flex; align-items: flex-start; gap: 11px; padding: 16px; border: 2px solid ${p => p.$selected ? '#075e9b' : '#cad7e2'}; border-radius: 12px; cursor: pointer; background: ${p => p.$selected ? '#edf7fd' : 'white'}; font-weight: 750; input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: #075e9b; }`;
 const HistoryRow = styled.div`display: grid; grid-template-columns: 1fr auto auto; gap: 12px; border-top: 1px solid #d8e1ea; padding: 12px 0; @media(max-width: 600px) { grid-template-columns: 1fr; gap: 4px; }`;
 const DecisionRow = styled.div`display: grid; grid-template-columns: 80px 1fr 1fr; gap: 10px; border-top: 1px solid #d8e1ea; padding: 9px 0; align-items: center; @media(max-width: 600px) { grid-template-columns: 1fr 1fr; }`;
+const DecisionButtons = styled.div`display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px;`;
 
 type HistoryItem = { seed: number; guessTreatment: Treatment; guess: number; bayes: number; correct: boolean | null };
 const stepNames = ['The question', 'Set up the world', 'Online decisions', 'Your final guess', 'How sure?', 'Decide for the locked group', 'Open the locked test set', 'What it means'];
@@ -275,7 +275,6 @@ export default function App() {
     <Page>
       <Header>
         <Brand>Probability for AI · Final project</Brand>
-        {!trial && step === 0 && <NewTrialButton type="button" onClick={() => setStep(1)}>Start new simulated trial</NewTrialButton>}
       </Header>
       <Panel>
         <StepTop>
@@ -325,12 +324,13 @@ export default function App() {
             <Copy>Thompson recommended {treatmentName(latestDecision.recommendedTreatment)}; you assigned this patient to {treatmentName(latestDecision.treatment)}{latestDecision.treatment === latestDecision.recommendedTreatment ? ' by following the recommendation' : ' instead'}.</Copy>
             <Copy>Outcome: <strong>{latestDecision.outcome.recovered ? 'Recovered' : 'Not recovered'}</strong>. That outcome updates only treatment {latestDecision.treatment}’s belief.</Copy>
           </InfoCard> : <InfoCard><H3>Ready for patient 1</H3><Copy>Ask Thompson sampling for a recommendation, then choose whether to follow it. The simulated outcome will update the treatment you assign.</Copy></InfoCard>}
-          {!onlineComplete && !recommendation && <Primary type="button" onClick={requestRecommendation}>Get Thompson’s recommendation</Primary>}
-          {recommendation && <Grid>
-            <Primary type="button" onClick={() => assignNextPatient('A')}>Treatment A</Primary>
-            <Primary type="button" onClick={() => assignNextPatient('B')}>Treatment B</Primary>
-          </Grid>}
-          {onlineComplete && <InfoCard><H3>Online round complete</H3><Copy>All {trial.parameters.onlinePatients} patients have been assigned. Your final guess comes next, before the app shows its probability answer.</Copy></InfoCard>}
+          {!onlineComplete && <DecisionButtons>
+            {!recommendation ? <Primary type="button" onClick={requestRecommendation}>Get Thompson’s recommendation</Primary> : <>
+              <Primary type="button" onClick={() => assignNextPatient('A')}>Treatment A</Primary>
+              <Primary type="button" onClick={() => assignNextPatient('B')}>Treatment B</Primary>
+            </>}
+          </DecisionButtons>}
+          {onlineComplete && <InfoCard style={{ marginTop: 20 }}><H3>Online round complete</H3><Copy>All {trial.parameters.onlinePatients} patients have been assigned. Your final guess comes next, before the app shows its probability answer.</Copy></InfoCard>}
           {onlineDecisions.length > 0 && <>
             <H2>Patients so far</H2>
             {onlineDecisions.map(decision => <DecisionRow key={decision.patientNumber}><strong>#{decision.patientNumber}</strong><span>Assigned {decision.treatment}{decision.treatment === decision.recommendedTreatment ? ' · followed advice' : ` · Thompson suggested ${decision.recommendedTreatment}`}</span><span>{decision.outcome.recovered ? <><FaUserCheck aria-hidden="true" /> Recovered</> : <><FaUserTimes aria-hidden="true" /> Not recovered</>} · simulated</span></DecisionRow>)}
