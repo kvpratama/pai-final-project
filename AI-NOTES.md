@@ -16,6 +16,16 @@
 - The student asked to show the current Beta values during online decisions. AI added each treatment's Beta(recoveries + 1, non-recoveries + 1) values and a short explanation, starting at Beta(1,1).
 - The student asked to explain how the two treatment-comparison probabilities are calculated. AI added the normalized grid-weight sum, tie handling, and complement calculation to the Step 5 explanation.
 - The student noticed the Step 3 recommendation and treatment buttons needed space above them. AI added a 20px top margin to the decision controls.
+- The student noticed Treatment A/B status cards scrolled out of view before the choice controls. AI moved the cards below the belief chart and immediately above the recommendation/choice controls.
+- The student requested margin around the Treatment A/B status cards. AI added vertical spacing above and below them.
+- The student asked to emphasize the Beta values in the treatment summary cards. AI bolded both current Beta beliefs, including the initial Beta(1,1).
+- The student also asked to emphasize the posterior mean estimates. AI bolded the displayed percentages for both treatments.
+- The student asked to bold the sampled rates in the Thompson recommendation summary. AI emphasized each percentage with its treatment label.
+- The student requested Treatment A/B colors that match the belief graph. AI color-coded their summary cards and choice buttons with the graph's blue and orange.
+- The student chose teal for Treatment A. AI changed A's curve, markers, summary card, and button to teal while leaving the site theme blue unchanged.
+- The student requested matching color for the bold sampled rates. AI colored A's sampled percentage teal and B's orange.
+- The student noted the simulated-learning badge looked too similar to Treatment A's teal. AI changed the badge to neutral slate.
+- The student requested soft yellow for the learning/simulated badge to signal caution. AI changed it to pale yellow with dark readable text and a gold border.
 - The student noticed the online completion card needed separation from the patient list. AI added a 20px top margin to it.
 - The student noticed the opening screen's top restart button duplicated the main Start action and only navigated to setup. AI removed the duplicate.
 - The student asked to identify the project's topic on the first screen. AI added "Decision-making under uncertainty (DMU)" above the question.

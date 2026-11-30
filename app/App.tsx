@@ -56,7 +56,7 @@ const H3 = styled.h3`font-size: 20px; margin: 0 0 12px; color: #123958;`;
 const Lead = styled.p`font-size: 20px; line-height: 1.55; max-width: 820px; margin: 0 0 18px;`;
 const Copy = styled.p`line-height: 1.6; max-width: 850px; margin: 12px 0;`;
 const Muted = styled.p`color: #40566b; line-height: 1.55;`;
-const Badge = styled.span`display: inline-flex; align-items: center; background: #e7f5ee; border: 1px solid #80c09a; color: #155d36; border-radius: 999px; padding: 5px 11px; font-size: 16px; font-weight: 800;`;
+const Badge = styled.span`display: inline-flex; align-items: center; background: #fff4cc; border: 1px solid #e4bd55; color: #5c4500; border-radius: 999px; padding: 5px 11px; font-size: 16px; font-weight: 800;`;
 const StepTop = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;`;
 const StepTrack = styled.div`height: 10px; background: #e3eaf1; border-radius: 99px; overflow: hidden; margin: 0 0 26px;`;
 const StepFill = styled.div<{ $percent: number }>`height: 100%; width: ${p => p.$percent}%; background: #1178b5; transition: width .2s ease;`;
@@ -66,6 +66,9 @@ const Primary = styled.button`border: 0; border-radius: 10px; color: white; back
 const Secondary = styled.button`border: 1px solid #9bb5cc; border-radius: 10px; color: #15466d; background: white; padding: 11px 18px; font-weight: 700; cursor: pointer; &:hover { background: #eaf3fa; } &:disabled { color: #75899a; cursor: not-allowed; }`;
 const Grid = styled.div`display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; @media(max-width: 700px) { grid-template-columns: 1fr; }`;
 const InfoCard = styled.div`background: #f7fafc; border: 1px solid #d8e1ea; border-radius: 14px; padding: 18px;`;
+const TreatmentSummary = styled(InfoCard)<{ $treatment: Treatment }>`border: 2px solid ${p => p.$treatment === 'A' ? '#007f78' : '#a34f16'}; background: ${p => p.$treatment === 'A' ? '#eaf7f5' : '#fff5ec'}; h3 { color: ${p => p.$treatment === 'A' ? '#00645f' : '#843f12'}; }`;
+const TreatmentButton = styled.button<{ $treatment: Treatment }>`border: 0; border-radius: 10px; color: white; background: ${p => p.$treatment === 'A' ? '#007f78' : '#a34f16'}; padding: 12px 20px; font-weight: 800; cursor: pointer; &:hover { background: ${p => p.$treatment === 'A' ? '#00645f' : '#843f12'}; }`;
+const TreatmentHighlight = styled.strong<{ $treatment: Treatment }>`color: ${p => p.$treatment === 'A' ? '#007f78' : '#a34f16'};`;
 const SliderRow = styled.div`margin: 22px 0; label { display: block; font-weight: 700; margin-bottom: 9px; } input { width: 100%; accent-color: #075e9b; }`;
 const BigNumber = styled.div`font-size: clamp(38px, 8vw, 62px); font-weight: 850; color: #075e9b; line-height: 1.05;`;
 const ChartBox = styled.div`width: 100%; height: 340px; margin: 12px 0 22px; @media(max-width: 600px) { height: 300px; }`;
@@ -100,12 +103,12 @@ function OnlineBeliefChart({
       <YAxis tick={{ fontSize: 16 }}><Label value="Belief density" angle={-90} position="insideLeft" fontSize={16} /></YAxis>
       <Tooltip contentStyle={{ fontSize: 16 }} itemStyle={{ fontSize: 16 }} labelStyle={{ fontSize: 16 }} formatter={(value: number) => value.toFixed(2)} labelFormatter={value => `p = ${Number(value).toFixed(3)}`} />
       <Legend wrapperStyle={{ fontSize: 16 }} />
-      <Line name="A belief" dataKey="A" type="monotone" stroke="#0877b9" strokeWidth={3} dot={false} />
+      <Line name="A belief" dataKey="A" type="monotone" stroke="#007f78" strokeWidth={3} dot={false} />
       <Line name="B belief" dataKey="B" type="monotone" stroke="#a34f16" strokeWidth={3} strokeDasharray="8 5" dot={false} />
-      <ReferenceLine x={meanA} stroke="#075e9b" strokeDasharray="4 4" label={{ value: `A mean ${percent(meanA)}`, position: 'insideTopLeft', fontSize: 16 }} />
+      <ReferenceLine x={meanA} stroke="#007f78" strokeDasharray="4 4" label={{ value: `A mean ${percent(meanA)}`, position: 'insideTopLeft', fontSize: 16 }} />
       <ReferenceLine x={meanB} stroke="#8b4315" strokeDasharray="4 4" label={{ value: `B mean ${percent(meanB)}`, position: 'insideTopRight', fontSize: 16 }} />
       {latest?.sampledRateA !== undefined && <>
-        <ReferenceLine x={latest.sampledRateA} stroke="#075e9b" label={{ value: `A draw ${percent(latest.sampledRateA)}`, position: 'insideBottomLeft', fontSize: 16 }} />
+        <ReferenceLine x={latest.sampledRateA} stroke="#007f78" label={{ value: `A draw ${percent(latest.sampledRateA)}`, position: 'insideBottomLeft', fontSize: 16 }} />
         <ReferenceLine x={latest.sampledRateB ?? 0} stroke="#8b4315" label={{ value: `B draw ${percent(latest.sampledRateB ?? 0)}`, position: 'insideBottomRight', fontSize: 16 }} />
       </>}
     </LineChart></ResponsiveContainer></ChartBox>
@@ -310,16 +313,16 @@ export default function App() {
         {step === 2 && trial && <>
           <Title>Online decisions with Thompson sampling</Title>
           <Lead>Simulated patient {Math.min(onlineDecisions.length + 1, trial.parameters.onlinePatients)} of {trial.parameters.onlinePatients} · Thompson sampling recommends from the flat prior and online outcomes so far.</Lead>
-          <Grid>
-            <InfoCard><H3>Treatment A</H3><Copy>{onlineCountA} patients assigned in this simulated round · {recoveredA} recovered (simulated)</Copy><Copy>Current belief: Beta({recoveredA + 1}, {onlineCountA - recoveredA + 1})</Copy><Copy>Posterior mean estimate: {percent(meanA)}</Copy></InfoCard>
-            <InfoCard><H3>Treatment B</H3><Copy>{onlineCountB} patients assigned in this simulated round · {recoveredB} recovered (simulated)</Copy><Copy>Current belief: Beta({recoveredB + 1}, {onlineCountB - recoveredB + 1})</Copy><Copy>Posterior mean estimate: {percent(meanB)}</Copy></InfoCard>
-          </Grid>
           <H2>Current Beta beliefs</H2>
           <Copy>At the start, both beliefs are the flat Beta(1, 1) prior. The first Beta number is recoveries + 1; the second is non-recoveries + 1. Each simulated outcome updates only the belief for the treatment that received that patient. Dashed markers show the current means; solid markers show Thompson sampling’s latest draws.</Copy>
           <OnlineBeliefChart density={density} meanA={meanA} meanB={meanB} latest={displayedDraw} />
+          <Grid style={{ margin: '20px 0' }}>
+            <TreatmentSummary $treatment="A"><H3>Treatment A</H3><Copy>{onlineCountA} patients assigned in this simulated round · {recoveredA} recovered (simulated)</Copy><Copy>Current belief: <strong>Beta({recoveredA + 1}, {onlineCountA - recoveredA + 1})</strong></Copy><Copy>Posterior mean estimate: <strong>{percent(meanA)}</strong></Copy></TreatmentSummary>
+            <TreatmentSummary $treatment="B"><H3>Treatment B</H3><Copy>{onlineCountB} patients assigned in this simulated round · {recoveredB} recovered (simulated)</Copy><Copy>Current belief: <strong>Beta({recoveredB + 1}, {onlineCountB - recoveredB + 1})</strong></Copy><Copy>Posterior mean estimate: <strong>{percent(meanB)}</strong></Copy></TreatmentSummary>
+          </Grid>
           {recommendation ? <InfoCard aria-live="polite">
             <H3>Thompson recommends {treatmentName(recommendation.treatment)} · patient {onlineDecisions.length + 1}</H3>
-            <Copy>{`It drew ${percent(recommendation.sampledRateA ?? 0)} for A and ${percent(recommendation.sampledRateB ?? 0)} for B. The larger draw points to ${recommendation.treatment}.`}</Copy>
+            <Copy>It drew <TreatmentHighlight $treatment="A">{percent(recommendation.sampledRateA ?? 0)} for A</TreatmentHighlight> and <TreatmentHighlight $treatment="B">{percent(recommendation.sampledRateB ?? 0)} for B</TreatmentHighlight>. The larger draw points to {recommendation.treatment}.</Copy>
             <Copy>Choose Treatment A or Treatment B. The simulated outcome appears after you choose.</Copy>
           </InfoCard> : latestDecision ? <InfoCard aria-live="polite">
             <H3>Patient {latestDecision.patientNumber} · simulated result</H3>
@@ -328,8 +331,8 @@ export default function App() {
           </InfoCard> : <InfoCard><H3>Ready for patient 1</H3><Copy>Ask Thompson sampling for a recommendation, then choose whether to follow it. The simulated outcome will update the treatment you assign.</Copy></InfoCard>}
           {!onlineComplete && <DecisionButtons>
             {!recommendation ? <Primary type="button" onClick={requestRecommendation}>Get Thompson’s recommendation</Primary> : <>
-              <Primary type="button" onClick={() => assignNextPatient('A')}>Treatment A</Primary>
-              <Primary type="button" onClick={() => assignNextPatient('B')}>Treatment B</Primary>
+              <TreatmentButton type="button" $treatment="A" onClick={() => assignNextPatient('A')}>Treatment A</TreatmentButton>
+              <TreatmentButton type="button" $treatment="B" onClick={() => assignNextPatient('B')}>Treatment B</TreatmentButton>
             </>}
           </DecisionButtons>}
           {onlineComplete && <InfoCard style={{ marginTop: 20 }}><H3>Online round complete</H3><Copy>All {trial.parameters.onlinePatients} patients have been assigned. Your final guess comes next, before the app shows its probability answer.</Copy></InfoCard>}
