@@ -30,6 +30,7 @@ import {
   seededUniform,
   type OnlineDecision,
   type Patient,
+  type PolicyDecision,
   type Trial,
   type TrialParameters,
   type Treatment,
@@ -67,8 +68,6 @@ const InfoCard = styled.div`background: #f7fafc; border: 1px solid #d8e1ea; bord
 const SliderRow = styled.div`margin: 22px 0; label { display: block; font-weight: 700; margin-bottom: 9px; } input { width: 100%; accent-color: #075e9b; }`;
 const BigNumber = styled.div`font-size: clamp(38px, 8vw, 62px); font-weight: 850; color: #075e9b; line-height: 1.05;`;
 const ChartBox = styled.div`width: 100%; height: 340px; margin: 12px 0 22px; @media(max-width: 600px) { height: 300px; }`;
-const PatientGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 9px; margin: 14px 0;`;
-const PatientTile = styled.div<{ $recovered: boolean }>`min-height: 62px; border-radius: 10px; display: grid; place-content: center; gap: 2px; text-align: center; border: 1px solid ${p => p.$recovered ? '#7ab998' : '#d49782'}; background: ${p => p.$recovered ? '#eaf6ef' : '#fcf0ed'}; color: ${p => p.$recovered ? '#155d36' : '#79351f'}; font-size: 16px; svg { margin: 0 auto; }`;
 const Formula = styled.pre`white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f6fa; padding: 16px; border-radius: 10px; font: 17px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #163c59;`;
 const List = styled.ul`line-height: 1.65; padding-left: 24px;`;
 const Choice = styled.label<{ $selected: boolean }>`display: flex; align-items: flex-start; gap: 11px; padding: 16px; border: 2px solid ${p => p.$selected ? '#075e9b' : '#cad7e2'}; border-radius: 12px; cursor: pointer; background: ${p => p.$selected ? '#edf7fd' : 'white'}; font-weight: 750; input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: #075e9b; }`;
@@ -76,7 +75,7 @@ const HistoryRow = styled.div`display: grid; grid-template-columns: 1fr auto aut
 const DecisionRow = styled.div`display: grid; grid-template-columns: 80px 1fr 1fr; gap: 10px; border-top: 1px solid #d8e1ea; padding: 9px 0; align-items: center; @media(max-width: 600px) { grid-template-columns: 1fr 1fr; }`;
 
 type HistoryItem = { seed: number; guessTreatment: Treatment; guess: number; bayes: number; correct: boolean | null };
-const stepNames = ['The question', 'Set up the world', 'Initial sample', 'Online decisions', 'Your final guess', 'How sure?', 'Decide for the locked group', 'Open the locked test set', 'What it means'];
+const stepNames = ['The question', 'Set up the world', 'Online decisions', 'Your final guess', 'How sure?', 'Decide for the locked group', 'Open the locked test set', 'What it means'];
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const displayScore = (value: number) => Number.isFinite(value) ? value.toFixed(2) : '−∞';
 const treatmentName = (treatment: Treatment) => `Treatment ${treatment}`;
@@ -90,7 +89,7 @@ function OnlineBeliefChart({
   density: Array<{ p: number; A: number; B: number }>;
   meanA: number;
   meanB: number;
-  latest: OnlineDecision | null;
+  latest: PolicyDecision | OnlineDecision | null;
 }) {
   return <div role="img" aria-label={`Beta belief curves for treatments A and B. Current posterior means are ${percent(meanA)} and ${percent(meanB)}.${latest?.sampledRateA === undefined ? '' : ` Thompson sampled ${percent(latest.sampledRateA)} for A and ${percent(latest.sampledRateB ?? 0)} for B.`}`}>
     <ChartBox><ResponsiveContainer width="100%" height="100%"><LineChart data={density} margin={{ top: 18, right: 22, bottom: 36, left: 30 }}>
@@ -111,24 +110,9 @@ function OnlineBeliefChart({
   </div>;
 }
 
-function PatientPanel({ treatment, patients }: { treatment: Treatment; patients: Patient[] }) {
-  const recovered = recoveryCount(patients);
-  return <InfoCard>
-    <H3>Treatment {treatment}: {recovered} of {patients.length} recovered (simulated)</H3>
-    <PatientGrid role="img" aria-label={`Treatment ${treatment}: ${patients.length} initial simulated patients; ${recovered} recovered and ${patients.length - recovered} did not recover`}>
-      {patients.map((patient, index) => <PatientTile key={`${treatment}-${index}`} $recovered={patient.recovered}>
-        {patient.recovered ? <FaUserCheck aria-hidden="true" size={22} /> : <FaUserTimes aria-hidden="true" size={22} />}
-        <span>{patient.recovered ? 'Recovered' : 'Not recovered'}</span>
-      </PatientTile>)}
-    </PatientGrid>
-    <Muted>Initial sample · simulated outcome</Muted>
-  </InfoCard>;
-}
-
 export default function App() {
   const [step, setStep] = useState(0);
   const [parameters, setParameters] = useState<TrialParameters>({
-    initialPatientsPerTreatment: parameterDefaults.initialPatientsPerTreatment,
     onlinePatients: parameterDefaults.onlinePatients.default,
     lockedPatients: parameterDefaults.lockedPatients.default,
     rateLow: parameterDefaults.rateLow.default,
@@ -136,6 +120,7 @@ export default function App() {
   });
   const [trial, setTrial] = useState<Trial | null>(null);
   const [onlineDecisions, setOnlineDecisions] = useState<OnlineDecision[]>([]);
+  const [recommendation, setRecommendation] = useState<PolicyDecision | null>(null);
   const [guessTreatment, setGuessTreatment] = useState<Treatment | null>(null);
   const [guess, setGuess] = useState(0.6);
   const [guessLocked, setGuessLocked] = useState(false);
@@ -149,14 +134,10 @@ export default function App() {
   const onlineCountB = decisionsB.length;
   const onlineRecoveredA = decisionsA.filter(decision => decision.outcome.recovered).length;
   const onlineRecoveredB = decisionsB.filter(decision => decision.outcome.recovered).length;
-  const initialCountA = trial?.initialA.length ?? 0;
-  const initialCountB = trial?.initialB.length ?? 0;
-  const initialRecoveredA = trial ? recoveryCount(trial.initialA) : 0;
-  const initialRecoveredB = trial ? recoveryCount(trial.initialB) : 0;
-  const countA = initialCountA + onlineCountA;
-  const countB = initialCountB + onlineCountB;
-  const recoveredA = initialRecoveredA + onlineRecoveredA;
-  const recoveredB = initialRecoveredB + onlineRecoveredB;
+  const countA = onlineCountA;
+  const countB = onlineCountB;
+  const recoveredA = onlineRecoveredA;
+  const recoveredB = onlineRecoveredB;
   const meanA = (recoveredA + 1) / (countA + 2);
   const meanB = (recoveredB + 1) / (countB + 2);
   const weightsA = useMemo(() => posteriorWeights(recoveredA, countA, parameterDefaults.gridPoints), [recoveredA, countA]);
@@ -169,6 +150,8 @@ export default function App() {
     B: weightsB[index] * (parameterDefaults.gridPoints - 1),
   })), [weightsA, weightsB]);
   const latestDecision = onlineDecisions.length > 0 ? onlineDecisions[onlineDecisions.length - 1] : null;
+  const displayedDraw = recommendation ?? latestDecision;
+  const overrides = onlineDecisions.filter(decision => decision.treatment !== decision.recommendedTreatment).length;
   const onlineComplete = Boolean(trial && onlineDecisions.length >= trial.parameters.onlinePatients);
   const exampleBayes = chanceABetter(planningExample.recoveriesA, planningExample.patientsA, planningExample.recoveriesB, planningExample.patientsB);
 
@@ -176,6 +159,7 @@ export default function App() {
     const seed = Math.floor(Math.random() * 1000000);
     setTrial(createTrial(seed, parameters));
     setOnlineDecisions([]);
+    setRecommendation(null);
     setGuessTreatment(null);
     setGuess(0.6);
     setGuessLocked(false);
@@ -200,36 +184,41 @@ export default function App() {
     launchTrial();
   }
 
-  function assignNextPatient() {
-    if (!trial) return;
+  function requestRecommendation() {
+    if (!trial || recommendation || onlineDecisions.length >= trial.parameters.onlinePatients) return;
+    const currentA = onlineDecisions.filter(decision => decision.treatment === 'A');
+    const currentB = onlineDecisions.filter(decision => decision.treatment === 'B');
+    const currentRecoveredA = currentA.filter(decision => decision.outcome.recovered).length;
+    const currentRecoveredB = currentB.filter(decision => decision.outcome.recovered).length;
+    const index = onlineDecisions.length;
+    setRecommendation(chooseTreatment(
+      currentRecoveredA,
+      currentA.length,
+      currentRecoveredB,
+      currentB.length,
+      posteriorWeights(currentRecoveredA, currentA.length, parameterDefaults.gridPoints),
+      posteriorWeights(currentRecoveredB, currentB.length, parameterDefaults.gridPoints),
+      seededUniform(trial.seed, index, 'A'),
+      seededUniform(trial.seed, index, 'B'),
+    ));
+  }
+
+  function assignNextPatient(assignedTreatment: Treatment) {
+    if (!trial || !recommendation) return;
     setOnlineDecisions(current => {
       if (current.length >= trial.parameters.onlinePatients) return current;
-      const currentA = current.filter(decision => decision.treatment === 'A');
-      const currentB = current.filter(decision => decision.treatment === 'B');
-      const currentRecoveredA = recoveryCount(trial.initialA) + currentA.filter(decision => decision.outcome.recovered).length;
-      const currentRecoveredB = recoveryCount(trial.initialB) + currentB.filter(decision => decision.outcome.recovered).length;
-      const currentCountA = trial.initialA.length + currentA.length;
-      const currentCountB = trial.initialB.length + currentB.length;
-      const index = current.length;
-      const decision = chooseTreatment(
-        currentRecoveredA,
-        currentCountA,
-        currentRecoveredB,
-        currentCountB,
-        posteriorWeights(currentRecoveredA, currentCountA, parameterDefaults.gridPoints),
-        posteriorWeights(currentRecoveredB, currentCountB, parameterDefaults.gridPoints),
-        seededUniform(trial.seed, index, 'A'),
-        seededUniform(trial.seed, index, 'B'),
-      );
-      const assignedCount = decision.treatment === 'A' ? currentA.length : currentB.length;
-      const outcomes = decision.treatment === 'A' ? trial.onlineA : trial.onlineB;
+      const assignedCount = current.filter(decision => decision.treatment === assignedTreatment).length;
+      const outcomes = assignedTreatment === 'A' ? trial.onlineA : trial.onlineB;
       const nextDecision: OnlineDecision = {
-        ...decision,
-        patientNumber: index + 1,
+        ...recommendation,
+        treatment: assignedTreatment,
+        recommendedTreatment: recommendation.treatment,
+        patientNumber: current.length + 1,
         outcome: outcomes[assignedCount],
       };
       return [...current, nextDecision];
     });
+    setRecommendation(null);
   }
 
   async function openLockedSet() {
@@ -248,7 +237,7 @@ export default function App() {
     const otherRate = guessTreatment === 'A' ? trial.trueRateB : trial.trueRateA;
     const correct = rateGuess === otherRate ? null : rateGuess > otherRate;
     setRevealed(true);
-    setStep(7);
+    setStep(6);
     setHistory(previous => [...previous, { seed: trial.seed, guessTreatment, guess, bayes: bayesConfidence, correct }]);
   }
 
@@ -256,11 +245,10 @@ export default function App() {
     if (step === 0) setStep(1);
     else if (step === 1 && trial) setStep(2);
     else if (step === 1) launchTrial();
-    else if (step === 2) setStep(3);
-    else if (step === 3 && onlineComplete) setStep(4);
-    else if (step === 4 && guessLocked) setStep(5);
-    else if (step === 5) setStep(6);
-    else if (step === 7 && revealed) setStep(8);
+    else if (step === 2 && onlineComplete) setStep(3);
+    else if (step === 3 && guessLocked) setStep(4);
+    else if (step === 4) setStep(5);
+    else if (step === 6 && revealed) setStep(7);
   }
 
   function back() {
@@ -290,15 +278,15 @@ export default function App() {
       </Header>
       <Panel>
         <StepTop>
-          <Eyebrow>Step {step + 1} of 9 · {stepNames[step]}</Eyebrow>
+          <Eyebrow>Step {step + 1} of {stepNames.length} · {stepNames[step]}</Eyebrow>
           {step > 0 && <Badge>Learning tool · simulated</Badge>}
         </StepTop>
-        <StepTrack aria-hidden="true"><StepFill $percent={(step + 1) / 9 * 100} /></StepTrack>
+        <StepTrack aria-hidden="true"><StepFill $percent={(step + 1) / stepNames.length * 100} /></StepTrack>
 
         {step === 0 && <>
           <Title>How sure should we be?</Title>
           <Lead>As we choose treatments for patients one at a time, how can we learn which treatment has the higher recovery chance?</Lead>
-          <Copy>First, see 10 random patients on each treatment. Then Thompson sampling assigns 20 more patients one at a time. After those online decisions, you will make a final guess about which treatment is better and compare it with a Bayesian probability.</Copy>
+          <Copy>Start with no patient outcomes and a flat prior: every recovery chance is equally plausible. For each patient, Thompson sampling recommends a treatment; you can follow its advice or choose the other treatment. The simulated outcome then updates beliefs. After the online decisions, make a final guess about which treatment is better and compare it with a Bayesian probability.</Copy>
           <InfoCard><H3>The model’s story</H3><Copy>Each patient on A recovers independently with a hidden chance pA. Each patient on B recovers independently with a hidden chance pB. These chances stay the same during one simulated trial.</Copy></InfoCard>
           <Copy><strong>Everything here is simulated.</strong> This is a learning tool, not medical advice.</Copy>
           <Copy>Data: simulated patient outcomes generated in this app for each trial; no external dataset.</Copy>
@@ -318,37 +306,37 @@ export default function App() {
         </>}
 
         {step === 2 && trial && <>
-          <Title>Initial sample: 10 on each treatment</Title>
-          <Lead>These 20 random simulated outcomes come first. They update the flat prior and give Thompson sampling its starting beliefs.</Lead>
-          <Grid><PatientPanel treatment="A" patients={trial.initialA} /><PatientPanel treatment="B" patients={trial.initialB} /></Grid>
-          <InfoCard style={{ marginTop: 18 }}><H3>Starting beliefs</H3><Copy>Before these patients, each treatment had a flat Beta(1, 1) prior: every recovery chance from 0 to 1 was equally plausible. After the initial sample, the beliefs are Beta(s + 1, k − s + 1), where s is recoveries and k is patients for that treatment.</Copy></InfoCard>
-          <Copy>Simulated trial #{trial.seed}. Next, Thompson sampling will assign 20 more patients one at a time.</Copy>
+          <Title>Online decisions with Thompson sampling</Title>
+          <Lead>Simulated patient {Math.min(onlineDecisions.length + 1, trial.parameters.onlinePatients)} of {trial.parameters.onlinePatients} · Thompson sampling recommends from the flat prior and online outcomes so far.</Lead>
+          <Grid>
+            <InfoCard><H3>Treatment A</H3><Copy>{onlineCountA} patients assigned in this simulated round · {recoveredA} recovered (simulated)</Copy><Copy>Posterior mean estimate: {percent(meanA)}</Copy></InfoCard>
+            <InfoCard><H3>Treatment B</H3><Copy>{onlineCountB} patients assigned in this simulated round · {recoveredB} recovered (simulated)</Copy><Copy>Posterior mean estimate: {percent(meanB)}</Copy></InfoCard>
+          </Grid>
+          <H2>Current Beta beliefs</H2>
+          <Copy>At the start, both curves show the flat Beta(1, 1) prior. Each simulated outcome updates the belief for the treatment that received that patient. Dashed markers show the current means; solid markers show Thompson sampling’s latest draws.</Copy>
+          <OnlineBeliefChart density={density} meanA={meanA} meanB={meanB} latest={displayedDraw} />
+          {recommendation ? <InfoCard aria-live="polite">
+            <H3>Thompson recommends {treatmentName(recommendation.treatment)} · patient {onlineDecisions.length + 1}</H3>
+            <Copy>{`It drew ${percent(recommendation.sampledRateA ?? 0)} for A and ${percent(recommendation.sampledRateB ?? 0)} for B. The larger draw points to ${recommendation.treatment}.`}</Copy>
+            <Copy>Choose Treatment A or Treatment B. The simulated outcome appears after you choose.</Copy>
+          </InfoCard> : latestDecision ? <InfoCard aria-live="polite">
+            <H3>Patient {latestDecision.patientNumber} · simulated result</H3>
+            <Copy>Thompson recommended {treatmentName(latestDecision.recommendedTreatment)}; you assigned this patient to {treatmentName(latestDecision.treatment)}{latestDecision.treatment === latestDecision.recommendedTreatment ? ' by following the recommendation' : ' instead'}.</Copy>
+            <Copy>Outcome: <strong>{latestDecision.outcome.recovered ? 'Recovered' : 'Not recovered'}</strong>. That outcome updates only treatment {latestDecision.treatment}’s belief.</Copy>
+          </InfoCard> : <InfoCard><H3>Ready for patient 1</H3><Copy>Ask Thompson sampling for a recommendation, then choose whether to follow it. The simulated outcome will update the treatment you assign.</Copy></InfoCard>}
+          {!onlineComplete && !recommendation && <Primary type="button" onClick={requestRecommendation}>Get Thompson’s recommendation</Primary>}
+          {recommendation && <Grid>
+            <Primary type="button" onClick={() => assignNextPatient('A')}>Treatment A</Primary>
+            <Primary type="button" onClick={() => assignNextPatient('B')}>Treatment B</Primary>
+          </Grid>}
+          {onlineComplete && <InfoCard><H3>Online round complete</H3><Copy>All {trial.parameters.onlinePatients} patients have been assigned. Your final guess comes next, before the app shows its probability answer.</Copy></InfoCard>}
+          {onlineDecisions.length > 0 && <>
+            <H2>Patients so far</H2>
+            {onlineDecisions.map(decision => <DecisionRow key={decision.patientNumber}><strong>#{decision.patientNumber}</strong><span>Assigned {decision.treatment}{decision.treatment === decision.recommendedTreatment ? ' · followed advice' : ` · Thompson suggested ${decision.recommendedTreatment}`}</span><span>{decision.outcome.recovered ? <><FaUserCheck aria-hidden="true" /> Recovered</> : <><FaUserTimes aria-hidden="true" /> Not recovered</>} · simulated</span></DecisionRow>)}
+          </>}
         </>}
 
         {step === 3 && trial && <>
-          <Title>Online decisions with Thompson sampling</Title>
-          <Lead>Simulated patient {Math.min(onlineDecisions.length + 1, trial.parameters.onlinePatients)} of {trial.parameters.onlinePatients} · Thompson sampling chooses from the initial sample and online outcomes so far.</Lead>
-          <Grid>
-            <InfoCard><H3>Treatment A</H3><Copy>{initialCountA} initial + {onlineCountA} online assigned in this simulated round · {recoveredA} recovered (simulated)</Copy><Copy>Posterior mean estimate: {percent(meanA)}</Copy></InfoCard>
-            <InfoCard><H3>Treatment B</H3><Copy>{initialCountB} initial + {onlineCountB} online assigned in this simulated round · {recoveredB} recovered (simulated)</Copy><Copy>Posterior mean estimate: {percent(meanB)}</Copy></InfoCard>
-          </Grid>
-          <H2>Current Beta beliefs</H2>
-          <Copy>The curves include the initial sample and update after each online patient. Dashed markers show the current means; solid markers show the values Thompson drew for its latest decision, before that patient’s outcome appeared.</Copy>
-          <OnlineBeliefChart density={density} meanA={meanA} meanB={meanB} latest={latestDecision} />
-          {latestDecision ? <InfoCard aria-live="polite">
-            <H3>Patient {latestDecision.patientNumber} · simulated result</H3>
-            <Copy>{`Thompson drew ${percent(latestDecision.sampledRateA ?? 0)} for A and ${percent(latestDecision.sampledRateB ?? 0)} for B, then assigned this patient to ${latestDecision.treatment}.`}</Copy>
-            <Copy>Outcome: <strong>{latestDecision.outcome.recovered ? 'Recovered' : 'Not recovered'}</strong>. That outcome updates only treatment {latestDecision.treatment}’s belief.</Copy>
-          </InfoCard> : <InfoCard><H3>Ready for patient 1</H3><Copy>Thompson sampling will pick a treatment. Then one simulated outcome will appear and update that treatment’s Beta belief.</Copy></InfoCard>}
-          {onlineDecisions.length > 0 && <>
-            <H2>Patients so far</H2>
-            {onlineDecisions.map(decision => <DecisionRow key={decision.patientNumber}><strong>#{decision.patientNumber}</strong><span>{treatmentName(decision.treatment)} · simulated</span><span>{decision.outcome.recovered ? <><FaUserCheck aria-hidden="true" /> Recovered</> : <><FaUserTimes aria-hidden="true" /> Not recovered</>}</span></DecisionRow>)}
-          </>}
-          {!onlineComplete && <Primary type="button" onClick={assignNextPatient}>Assign next patient</Primary>}
-          {onlineComplete && <InfoCard><H3>Online round complete</H3><Copy>All {trial.parameters.onlinePatients} patients have been assigned. Your final guess comes next, before the app shows its probability answer.</Copy></InfoCard>}
-        </>}
-
-        {step === 4 && trial && <>
           <Title>Your final guess</Title>
           <Lead>After {onlineDecisions.length} online decisions, which treatment do you think has the higher true recovery rate?</Lead>
           <Grid>
@@ -359,12 +347,12 @@ export default function App() {
           {guessLocked ? <InfoCard><H3>Your final guess is locked</H3><Copy>You chose {treatmentName(guessTreatment ?? 'A')} at {percent(guess)} confidence.</Copy></InfoCard> : <Primary type="button" disabled={!guessTreatment} onClick={() => setGuessLocked(true)}>Lock my final guess</Primary>}
         </>}
 
-        {step === 5 && trial && guessTreatment && <>
+        {step === 4 && trial && guessTreatment && <>
           <Title>How sure?</Title>
-          <Lead>The model’s answer uses the initial sample, all online outcomes, and the flat prior, after your final guess was locked.</Lead>
+          <Lead>The model’s answer uses all online outcomes and the flat prior, after your final guess was locked.</Lead>
           <Grid>
-            <InfoCard><Eyebrow>Probability A has the higher true rate</Eyebrow><BigNumber>{percent(chanceA)}</BigNumber><Copy>P(pA &gt; pB | initial sample + online outcomes)</Copy></InfoCard>
-            <InfoCard><Eyebrow>Probability B has the higher true rate</Eyebrow><BigNumber>{percent(1 - chanceA)}</BigNumber><Copy>P(pB &gt; pA | initial sample + online outcomes)</Copy></InfoCard>
+            <InfoCard><Eyebrow>Probability A has the higher true rate</Eyebrow><BigNumber>{percent(chanceA)}</BigNumber><Copy>P(pA &gt; pB | online outcomes + flat prior)</Copy></InfoCard>
+            <InfoCard><Eyebrow>Probability B has the higher true rate</Eyebrow><BigNumber>{percent(1 - chanceA)}</BigNumber><Copy>P(pB &gt; pA | online outcomes + flat prior)</Copy></InfoCard>
           </Grid>
           <Grid style={{ marginTop: 18 }}>
             <InfoCard><Eyebrow>Your final guess</Eyebrow><H3>{treatmentName(guessTreatment)} is better · {percent(guess)} confidence</H3><Copy>Bayes assigns {percent(bayesConfidence)} probability to the treatment you chose.</Copy></InfoCard>
@@ -376,7 +364,7 @@ export default function App() {
           <InfoCard><H3>How the grid works</H3><Copy>The app places 1,001 points between 0 and 1 and gives each point weight according to the outcomes and the flat prior. It adds up the weights for pairs where A’s rate is higher to approximate P(pA &gt; pB). This final probability is deterministic for the same data.</Copy></InfoCard>
         </>}
 
-        {step === 6 && trial && <>
+        {step === 5 && trial && <>
           <Title>Decide for the locked group</Title>
           <Lead>Choose which treatment to give the remaining {trial.parameters.lockedPatients} simulated patients.</Lead>
           <Copy>Your final guess was {guessTreatment ? treatmentName(guessTreatment) : 'not recorded'}; your action can match it or differ.</Copy>
@@ -387,7 +375,7 @@ export default function App() {
           <Actions><span /><Primary type="button" disabled={!choice || revealed} onClick={() => void openLockedSet()}>{revealed ? 'Test set already opened' : 'Commit choice and open the locked test set'}</Primary></Actions>
         </>}
 
-        {step === 7 && trial && revealed && choice && guessTreatment && <>
+        {step === 6 && trial && revealed && choice && guessTreatment && <>
           <Title>The locked test set is open</Title>
           <Copy><strong>Simulated trial #{trial.seed}.</strong> The locked outcomes appeared only after you committed the treatment.</Copy>
           <Grid>
@@ -403,7 +391,7 @@ export default function App() {
             </BarChart></ResponsiveContainer></ChartBox>
           </div>
           <H2>Predicting the locked patients</H2>
-          <Copy>Each prediction uses the initial sample and online outcomes from the treatment you chose. Score is the log₁₀ likelihood of the locked outcomes; higher is better. Per patient divides by {trial.parameters.lockedPatients}, so rounds of different sizes can be compared.</Copy>
+          <Copy>Each prediction uses the online outcomes from the treatment you chose. Score is the log₁₀ likelihood of the locked outcomes; higher is better. Per patient divides by {trial.parameters.lockedPatients}, so rounds of different sizes can be compared.</Copy>
           <Grid>
             <InfoCard><H3>Bayes score</H3><BigNumber style={{ fontSize: 38 }}>{displayScore(bayesScore)}</BigNumber><Copy>{displayScore(bayesScore / trial.parameters.lockedPatients)} per patient · predicted chance {percent(testChanceBayes)}</Copy></InfoCard>
             <InfoCard><H3>Maximum-likelihood score</H3><BigNumber style={{ fontSize: 38 }}>{displayScore(mlScore)}</BigNumber><Copy>{displayScore(mlScore / trial.parameters.lockedPatients)} per patient · predicted chance {percent(testChanceMl)}</Copy>{!Number.isFinite(mlScore) && <Copy><strong>−∞:</strong> the model said this could not happen, and it did. That is overconfident.</Copy>}</InfoCard>
@@ -415,7 +403,7 @@ export default function App() {
           </>}
         </>}
 
-        {step === 8 && trial && revealed && guessTreatment && <>
+        {step === 7 && trial && revealed && guessTreatment && <>
           <Title>What it means</Title>
           <Lead>This round is one example of learning while making choices under uncertainty. It is not a guarantee about future patients.</Lead>
           <List>
@@ -423,21 +411,21 @@ export default function App() {
             <li>Online choices affect which treatment gets more patients, so the data can be uneven.</li>
             <li>A probability answer describes uncertainty under a model’s story. A simulated test result is only one possible outcome.</li>
           </List>
-          <InfoCard><H3>Your guess and Bayes</H3><Copy>You chose {treatmentName(guessTreatment)} at {percent(guess)} confidence. Bayes assigned {percent(bayesConfidence)} probability to that treatment having the higher recovery rate.</Copy><Copy>Online policy: Thompson sampling. Counts including the initial sample: {countA} on A and {countB} on B (simulated).</Copy></InfoCard>
+          <InfoCard><H3>Your guess and Bayes</H3><Copy>You chose {treatmentName(guessTreatment)} at {percent(guess)} confidence. Bayes assigned {percent(bayesConfidence)} probability to that treatment having the higher recovery rate.</Copy><Copy>Thompson sampling suggested a treatment for each patient. You followed {onlineDecisions.length - overrides} recommendations and chose the other treatment {overrides} times. Final assignments: {countA} on A and {countB} on B (simulated).</Copy></InfoCard>
           <H2>Planning example</H2>
           <Copy>{planningExample.label}: if A has {planningExample.recoveriesA} recoveries out of {planningExample.patientsA}, and B has {planningExample.recoveriesB} out of {planningExample.patientsB}, Bayes with a flat prior gives about {percent(exampleBayes)} chance that A’s rate is higher. This is made-up, not observed data.</Copy>
           <H2>This session</H2>
           {history.length === 0 ? <Copy>No completed rounds yet.</Copy> : history.map((item, index) => <HistoryRow key={`${item.seed}-${index}`}><span>Simulated trial #{item.seed}</span><span>Thompson · guessed {item.guessTreatment} at {percent(item.guess)}</span><span>{item.correct === null ? 'Hidden rates tied' : item.correct ? 'Guess correct' : 'Guess incorrect'}</span></HistoryRow>)}
           <InfoCard style={{ marginTop: 18 }}><H3>About this activity</H3><Copy>Outcomes are simulated in this app. Session history clears when the page reloads. This activity is educational, not medical advice. Keep learning about probability and decision-making under uncertainty.</Copy><Copy>Data: simulated patient outcomes generated in this app for each trial; no external dataset.</Copy></InfoCard>
-          <InfoCard style={{ marginTop: 18 }}><H3>AI-use note for your submission</H3><Copy>AI helped implement the interface, simulation and probability calculations from the student’s SPECS.md. The student chose the project question, model, initial sample, Thompson-sampling flow, online lesson decisions, final guess timing, locked test set, and educational purpose. Review this description and edit it if your account needs more detail.</Copy></InfoCard>
+          <InfoCard style={{ marginTop: 18 }}><H3>AI-use note for your submission</H3><Copy>AI helped implement the interface, simulation and probability calculations from the student’s SPECS.md. The student chose the project question, model, zero-case cold start, per-patient Thompson recommendations with a choice to follow or override, final guess timing, locked test set, and educational purpose. Review this description and edit it if your account needs more detail.</Copy></InfoCard>
         </>}
 
         <Actions>
           <Secondary type="button" onClick={back} disabled={step === 0}>Back</Secondary>
-          {step !== 6 && <Primary type="button" onClick={next} disabled={(step === 3 && !onlineComplete) || (step === 4 && (!guessTreatment || !guessLocked)) || (step === 7 && !revealed) || step === 8}>{step === 0 ? 'Start' : step === 1 ? trial ? 'Keep this trial' : 'Start simulated trial' : step === 2 ? 'Start Thompson sampling' : step === 3 ? onlineComplete ? 'Make your final guess' : `Assign all ${trial?.parameters.onlinePatients ?? 20} patients to continue` : step === 4 ? 'Lock your final guess to continue' : step === 7 ? 'Continue' : 'Next'}</Primary>}
-          {step === 8 && <Primary type="button" onClick={() => void startNewTrial()}>Try again</Primary>}
+          {step !== 5 && step !== 7 && <Primary type="button" onClick={next} disabled={(step === 2 && !onlineComplete) || (step === 3 && (!guessTreatment || !guessLocked)) || (step === 6 && !revealed) || step === 7}>{step === 0 ? 'Start' : step === 1 ? trial ? 'Keep this trial' : 'Start simulated trial' : step === 2 ? onlineComplete ? 'Make your final guess' : `Assign all ${trial?.parameters.onlinePatients ?? 20} patients to continue` : step === 3 ? 'Lock your final guess to continue' : step === 6 ? 'Continue' : 'Next'}</Primary>}
+          {step === 7 && <Primary type="button" onClick={() => void startNewTrial()}>Try again</Primary>}
         </Actions>
-        <Copy><strong>What just happened:</strong> {step === 0 ? 'You will see a balanced initial sample, then use Thompson sampling to learn online.' : step === 1 ? 'These parameters define the next simulated round.' : step === 2 ? 'The 10 initial outcomes for each treatment updated the flat prior.' : step === 3 ? onlineComplete ? 'The online assignments are complete; your final guess comes before the Bayesian answer.' : 'Thompson sampling chose one treatment and a simulated outcome updated its Beta belief.' : step === 4 ? guessLocked ? 'Your final treatment guess and confidence are locked.' : 'You are recording your judgment after the online decisions.' : step === 5 ? 'The Bayesian probability describes uncertainty under the model.' : step === 6 ? 'Your treatment for the locked group is waiting for you to commit.' : step === 7 ? 'The locked outcomes have been opened and scored once.' : 'You compared Thompson sampling, your guess, the model, and one simulated test result.'}</Copy>
+        <Copy><strong>{step === 0 ? 'What to expect:' : 'What just happened:'}</strong> {step === 0 ? 'You’ll start with equal uncertainty. Thompson sampling will recommend treatments, and you can decide whether to follow each suggestion.' : step === 1 ? 'These parameters define the next simulated round.' : step === 2 ? onlineComplete ? 'The online assignments are complete; your final guess comes before the Bayesian answer.' : recommendation ? 'Thompson sampling made a recommendation; your choice determines which outcome is observed.' : 'Thompson sampling recommends a treatment, and you decide whether to follow it.' : step === 3 ? guessLocked ? 'Your final treatment guess and confidence are locked.' : 'You are recording your judgment after the online decisions.' : step === 4 ? 'The Bayesian probability describes uncertainty under the model.' : step === 5 ? 'Your treatment for the locked group is waiting for you to commit.' : step === 6 ? 'The locked outcomes have been opened and scored once.' : 'You compared Thompson sampling, your choices, the model, and one simulated test result.'}</Copy>
       </Panel>
     </Page>
   </>;

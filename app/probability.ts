@@ -1,7 +1,6 @@
 export type Patient = { recovered: boolean };
 export type Treatment = 'A' | 'B';
 export type TrialParameters = {
-  initialPatientsPerTreatment: number;
   onlinePatients: number;
   lockedPatients: number;
   rateLow: number;
@@ -12,8 +11,6 @@ export type Trial = {
   parameters: TrialParameters;
   trueRateA: number;
   trueRateB: number;
-  initialA: Patient[];
-  initialB: Patient[];
   onlineA: Patient[];
   onlineB: Patient[];
   lockedA: Patient[];
@@ -22,13 +19,14 @@ export type Trial = {
 export type OnlineDecision = {
   patientNumber: number;
   treatment: Treatment;
+  recommendedTreatment: Treatment;
   outcome: Patient;
   sampledRateA?: number;
   sampledRateB?: number;
   posteriorMeanA: number;
   posteriorMeanB: number;
 };
-export type PolicyDecision = Omit<OnlineDecision, 'patientNumber' | 'outcome'>;
+export type PolicyDecision = Omit<OnlineDecision, 'patientNumber' | 'recommendedTreatment' | 'outcome'>;
 
 function mulberry32(seed: number): () => number {
   let value = seed >>> 0;
@@ -54,8 +52,6 @@ export function createTrial(seed: number, parameters: TrialParameters): Trial {
     parameters: { ...parameters },
     trueRateA,
     trueRateB,
-    initialA: patients(parameters.initialPatientsPerTreatment, trueRateA),
-    initialB: patients(parameters.initialPatientsPerTreatment, trueRateB),
     onlineA: patients(parameters.onlinePatients, trueRateA),
     onlineB: patients(parameters.onlinePatients, trueRateB),
     lockedA: patients(parameters.lockedPatients, trueRateA),
